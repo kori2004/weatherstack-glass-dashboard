@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>WeatherStack Glass Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center text-white">
+
+<div class="w-full max-w-5xl p-8">
+
+  <!-- Title -->
+  <h1 class="text-4xl font-bold text-center mb-8 tracking-wide">
+    WeatherStack Glass Dashboard
+  </h1>
+
+  <!-- Search Card -->
+  <div class="glass p-6 rounded-3xl shadow-2xl mb-8 transition duration-500 hover:scale-[1.02]">
+
+    <div class="flex flex-col md:flex-row gap-4">
+
+      <input id="locationInput"
+        class="flex-1 px-4 py-3 rounded-xl bg-white/10 focus:outline-none focus:ring-2 focus:ring-blue-400"
+        placeholder="Enter Location">
+
+      <select id="endpoint"
+        class="px-4 py-3 rounded-xl bg-white/10 focus:outline-none">
+        <option value="current">Current Weather</option>
+        <option value="forecast">Forecast</option>
+        <option value="historical">Historical</option>
+      </select>
+
+      <button onclick="fetchWeather()"
+        class="px-6 py-3 bg-blue-500 rounded-xl hover:bg-blue-600 transition duration-300 shadow-lg">
+        Search
+      </button>
+
+    </div>
+  </div>
+
+  <!-- Result Section -->
+  <div id="result" class="grid md:grid-cols-3 gap-6"></div>
+
+</div>
+
+<script>
+
+const API_KEY = "6728b5524dcad1fd0d7f6ed10dce11bc";
+const BASE_URL = "http://api.weatherstack.com/";
+
+async function fetchWeather() {
+
+  const location = document.getElementById("locationInput").value;
+  const endpoint = document.getElementById("endpoint").value;
+  const resultDiv = document.getElementById("result");
+
+  if (!location) {
+    alert("Enter location");
+    return;
+  }
+
+  resultDiv.innerHTML = `
+    <div class="col-span-3 text-center animate-pulse">
+      Loading...
+    </div>
+  `;
+
+  let url = "";
+
+  if (endpoint === "current") {
+    url = `${BASE_URL}current?access_key=${API_KEY}&query=${location}`;
+  } 
+  else if (endpoint === "forecast") {
+    url = `${BASE_URL}forecast?access_key=${API_KEY}&query=${location}`;
+  } 
+  else {
+    const today = new Date().toISOString().split("T")[0];
+    url = `${BASE_URL}historical?access_key=${API_KEY}&query=${location}&historical_date=${today}`;
+  }
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  if (data.error) {
+    resultDiv.innerHTML = `<p>${data.error.info}</p>`;
+    return;
+  }
+
+  if (endpoint === "current") displayCurrent(data);
+  if (endpoint === "forecast") displayForecast(data);
+  if (endpoint === "historical") displayHistorical(data);
+
+  lucide.createIcons();
+}
+
+function glassCard(title, icon, content) {
+  return `
+    <div class="glass p-6 rounded-3xl shadow-xl transition duration-500 hover:scale-105 hover:shadow-blue-500/30">
+      <div class="flex items-center gap-3 mb-4">
+        <i data-lucide="${icon}" class="w-6 h-6 text-blue-400"></i>
+        <h2 class="text-xl font-semibold">${title}</h2>
+      </div>
+      ${content}
+    </div>
+  `;
+}
+
+function displayCurrent(data) {
+
+  const resultDiv = document.getElementById("result");
+
+  resultDiv.innerHTML = `
+    ${glassCard("Location", "map-pin",
+      `<p>${data.location.name}, ${data.location.country}</p>`
+    )}
+
+    ${glassCard("Temperature", "thermometer",
+      `<p class="text-3xl font-bold">${data.current.temperature}°C</p>`
+    )}
+
+    ${glassCard("Condition", "cloud",
+      `<p>${data.current.weather_descriptions[0]}</p>
+       <img src="${data.current.weather_icons[0]}" class="w-16 mt-3 rounded-xl">`
+    )}
+
+    ${glassCard("Humidity", "droplets",
+      `<p>${data.current.humidity}%</p>`
+    )}
+
+    ${glassCard("Wind Speed", "wind",
+      `<p>${data.current.wind_speed} km/h</p>`
+    )}
+
+    ${glassCard("Observation Time", "clock",
+      `<p>${data.current.observation_time}</p>`
+    )}
+  `;
+}
+
+function displayForecast(data) {
+
+  const resultDiv = document.getElementById("result");
+  let html = "";
+
+  for (let date in data.forecast) {
+    const day = data.forecast[date];
+
+    html += glassCard(date, "calendar", `
+      <p>Min: ${day.mintemp}°C</p>
+      <p>Max: ${day.maxtemp}°C</p>
+      <p>Avg: ${day.avgtemp}°C</p>
+    `);
+  }
+
+  resultDiv.innerHTML = html;
+}
+
+function displayHistorical(data) {
+
+  const resultDiv = document.getElementById("result");
+  const date = Object.keys(data.historical)[0];
+  const day = data.historical[date];
+
+  resultDiv.innerHTML = `
+    ${glassCard("Date", "calendar", `<p>${date}</p>`)}
+    ${glassCard("Avg Temp", "thermometer", `<p>${day.avgtemp}°C</p>`)}
+    ${glassCard("Sun Hours", "sun", `<p>${day.sunhour}</p>`)}
+  `;
+}
+
+</script>
+
+</body>
+</html>
